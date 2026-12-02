@@ -1,5 +1,7 @@
 # termshot
 
+[![CI](https://github.com/outofcoffee/termshot/actions/workflows/ci.yml/badge.svg)](https://github.com/outofcoffee/termshot/actions/workflows/ci.yml)
+
 Render a command's output as a terminal-styled screenshot — a dark window
 with macOS chrome, the command as a green prompt, and the captured output
 underneath. Built for documentation and pull requests: real output, shown
