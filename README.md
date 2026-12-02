@@ -19,7 +19,7 @@ its output is stable.
 ## Install
 
 ```sh
-pip install termshot
+pip install git+https://github.com/outofcoffee/termshot.git
 playwright install chromium
 ```
 
