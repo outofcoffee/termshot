@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "termshot"
+version = "0.1.0"
+description = "Render a command's output as a terminal-styled screenshot"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+authors = [{ name = "outofcoffee" }]
+keywords = ["cli", "screenshot", "terminal", "docs", "markdown"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Documentation",
+    "Topic :: Multimedia :: Graphics",
+]
+requires-python = ">=3.9"
+dependencies = ["playwright>=1.40"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+termshot = "termshot.cli:main"
+demo = "termshot.demo:main"
+
+[project.urls]
+Homepage = "https://github.com/outofcoffee/termshot"
+Repository = "https://github.com/outofcoffee/termshot"
+Issues = "https://github.com/outofcoffee/termshot/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
