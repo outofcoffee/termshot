@@ -5,6 +5,8 @@ with macOS chrome, the command as a green prompt, and the captured output
 underneath. Built for documentation and pull requests: real output, shown
 as a picture.
 
+![demo deploy --project my-project — termshot rendering a command's output](docs/images/demo-deploy.png)
+
 ```sh
 termshot demo hello
 termshot --out deploy.png demo deploy --project my-project
@@ -47,7 +49,9 @@ never block on input).
 
 Long lines wrap at word boundaries with flag columns kept fixed (a `--flag`
 and its description stay on their own column), so the screenshots read like
-the terminal they come from.
+the terminal they come from — as the demo CLI's help shows:
+
+![demo --help — the flag columns kept fixed](docs/images/demo-help.png)
 
 The tool exits with the command's own exit code, so it composes with
 scripts — the PNG is written either way. If the command wrote to stderr,
@@ -78,7 +82,9 @@ demo --verbose status         # verbose output
 ```
 
 It is what the tests run against, and the examples above use it because
-its output is stable — point termshot at any command you like.
+its output is stable — point termshot at any command you like:
+
+![demo status — a simple one-shot command](docs/images/demo-status.png)
 
 ## Development
 
