@@ -1,0 +1,30 @@
+schema: spec-driven
+
+context: |
+  termshot renders a command's output as a terminal-styled screenshot.
+  Python 3.10+ (src layout), argparse CLI, Playwright Chromium for the
+  capture; the only third-party dependency. The `demo` CLI ships in the
+  repo as a deterministic fixture — never a real deployment. British
+  spelling, lowercase imperative help, errors that name the fix.
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

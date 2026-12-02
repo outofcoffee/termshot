@@ -21,3 +21,15 @@ jobs:
         run: pip install -e .[test]
       - name: Run the tests
         run: pytest -q
+
+  specs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install OpenSpec
+        run: npm ci
+      - name: Validate the specs
+        run: npx openspec validate --specs
