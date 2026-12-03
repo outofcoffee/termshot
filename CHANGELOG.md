@@ -6,8 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [0.0.1] - 2026-12-03
+### Changed
+- ci: test on Python 3.10 and 3.13
+- docs: add OpenSpec specs and CI validation
+- docs: add a CI badge to the readme
+- docs: add screenshots to the readme
+- docs: add the changelog and since config
+- docs: install from the repository until the package is published
+
 ## [0.0.0] - 2026-12-02
 ### Added
 - feat: render a command's output as a terminal screenshot
-
-
