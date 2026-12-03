@@ -34,4 +34,7 @@ archive the approved OpenSpec change so the specifications under
 - British spelling, lowercase imperative help, errors that name the fix
 - `pip install -e .[test]`, then `.venv/bin/python -m pytest -q`
 - The `demo` CLI is deterministic: no side effects, no real deployment
+- Releases are cut with `since project release` (updates the changelog and
+  creates the tag); pushing the tag publishes the GitHub release via the
+  `Release` workflow
 - Keep the CI badge honest — it reflects the current `main`
