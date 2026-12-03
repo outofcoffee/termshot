@@ -1,0 +1,5 @@
+requireBranch: main
+
+before:
+  - script: |
+      .venv/bin/python -m pytest -q
