@@ -2,6 +2,9 @@
 
 import html
 import re
+from collections import namedtuple
+
+from .ansi import DEFAULT_STYLE, parse
 
 TEMPLATE = """<!DOCTYPE html>
 <html lang="en">
@@ -73,79 +76,228 @@ TEMPLATE = """<!DOCTYPE html>
 </html>
 """
 
+# The page's default terminal colours, used where the output sets none.
+DEFAULT_FG = "#d6d9e5"
+DEFAULT_BG = "#1e1f2b"
+
+_FLAG_RE = re.compile(r'^(\s*--[^\s]+(?:\s+[a-z0-9_\|\[\]=]+)?)(\s+)(.*)$')
+_WORD_RE = re.compile(r"\S+")
+
+# A piece of an output line: content taken from the line at *start*, or plain
+# inserted text such as a continuation indent (*start* None).
+_Seg = namedtuple("_Seg", "text start")
+
 
 def fit_for(width, font_size):
     """The number of characters that fit the body at the given width/font."""
     return max(40, int((width - 56) / (font_size * 0.6)))
 
 
-def wrap_lines(text, fit):
-    """Word-wrap lines longer than *fit*, keeping flag columns fixed.
+def _words(text, offset=0):
+    """The (start, end) offset of each word in *text*."""
+    return [(m.start() + offset, m.end() + offset) for m in _WORD_RE.finditer(text)]
 
-    Flag lines ('  --flag type  description') keep their flag column and its
-    padding put; only the description text wraps, aligned under it. Other lines
-    wrap plainly.
+
+def _wrap_spans(line, fit):
+    """Word-wrap the plain *line*, keeping flag columns fixed.
+
+    Returns the wrapped lines as lists of _Seg. Content segments carry the
+    offset they came from, so styling can be clipped back onto them;
+    indents are plain insertions. Lines longer than *fit* wrap at word
+    boundaries; a line with a flag column keeps its flag column and padding
+    in place, and only the description text wraps, aligned under it.
     """
+    if len(line) <= fit:
+        return [[_Seg(line, 0)]]
+    m = _FLAG_RE.match(line)
+    if m:
+        return _wrap_flag_line(line, fit, m)
+    return _wrap_prose(line, fit)
+
+
+def _wrap_prose(line, fit):
+    words = _words(line)
+    if not words:
+        # A whitespace-only line has no word boundaries to wrap at.
+        return [[_Seg(line, 0)]]
     out = []
-    for line in text.splitlines():
-        if len(line) <= fit:
-            out.append(line)
-            continue
-        m = re.match(r'^(\s*--[^\s]+(?:\s+[a-z0-9_\|\[\]=]+)?)(\s+)(.*)$', line)
-        if not m:
-            lead = line[:len(line) - len(line.lstrip())]
-            words = line.split()
-            cur = lead + words[0]
-            for w in words[1:]:
-                if len(cur) + 1 + len(w) <= fit:
-                    cur += ' ' + w
-                else:
-                    out.append(cur)
-                    cur = ' ' * 6 + w
-            out.append(cur)
-            continue
-        flag_part, pad, desc = m.group(1), m.group(2), m.group(3)
-        desc_col = len(flag_part) + len(pad)
-        words = desc.split()
-        cur = ''
-        for w in words:
-            cand = (cur + ' ' + w) if cur else w
-            if len(cand) <= fit - desc_col:
-                cur = cand
-            else:
-                break
-        out.append(flag_part + pad + cur)
-        rest = words[len(cur.split()):] if cur else words
-        cur = ''
-        for w in rest:
-            cand = (cur + ' ' + w) if cur else w
-            if len(cand) <= fit - desc_col:
-                cur = cand
-            else:
-                out.append(' ' * desc_col + cur)
-                cur = w
-        if cur:
-            out.append(' ' * desc_col + cur)
+    start = 0  # the first line keeps its leading whitespace
+    end = words[0][1]
+    indent = ""
+    for ws, we in words[1:]:
+        if len(indent) + (we - start) <= fit:
+            end = we
+        else:
+            out.append(_content_line(line, indent, start, end))
+            indent = " " * 6
+            start = ws
+            end = we
+    out.append(_content_line(line, indent, start, end))
     return out
+
+
+def _wrap_flag_line(line, fit, m):
+    flag_part, pad, desc = m.group(1), m.group(2), m.group(3)
+    desc_col = len(flag_part) + len(pad)
+    words = _words(desc, desc_col)
+    out = []
+    # The first line: the flag column, then as many description words as fit.
+    placed = 0
+    placed_end = desc_col
+    for ws, we in words:
+        if we <= fit:
+            placed += 1
+            placed_end = we
+        else:
+            break
+    first = [_Seg(line[:desc_col], 0)]
+    if placed:
+        first.append(_Seg(line[desc_col:placed_end], desc_col))
+    out.append(first)
+    # The continuation lines, aligned under the description column.
+    current = []
+    for ws, we in words[placed:]:
+        if current:
+            fits = desc_col + (we - current[0][0]) <= fit
+        else:
+            fits = desc_col + (we - ws) <= fit
+        if fits:
+            current.append((ws, we))
+        else:
+            if current:
+                out.append(_content_line(line, " " * desc_col,
+                                         current[0][0], current[-1][1]))
+            else:
+                out.append([_Seg(" " * desc_col, None)])
+            current = [(ws, we)]
+    if current:
+        out.append(_content_line(line, " " * desc_col,
+                                 current[0][0], current[-1][1]))
+    return out
+
+
+def _content_line(line, indent, start, end):
+    segs = []
+    if indent:
+        segs.append(_Seg(indent, None))
+    segs.append(_Seg(line[start:end], start))
+    return segs
+
+
+def _clip(runs, start, end):
+    """Clip styled runs to the [start, end) offsets of one line."""
+    out = []
+    pos = 0
+    for text, style in runs:
+        a, b = max(pos, start), min(pos + len(text), end)
+        if a < b:
+            out.append((text[a - pos:b - pos], style))
+        pos += len(text)
+        if pos >= end:
+            break
+    return out
+
+
+def wrap_runs(runs, fit):
+    """Word-wrap styled *runs* into lines of (text, style) pairs.
+
+    A pair's style is None for plain inserted text (a continuation indent).
+    Wrapping is computed on the visible text and the styling is clipped back
+    onto each wrapped piece, so colours carry across the wrap.
+    """
+    plain = "".join(run.text for run in runs)
+    parts = plain.split("\n")
+    if len(parts) > 1 and parts[-1] == "":
+        parts.pop()  # a trailing newline does not add an empty line
+    lines = []
+    offset = 0
+    for part in parts:
+        line_runs = _clip(runs, offset, offset + len(part))
+        for segs in _wrap_spans(part, fit):
+            pairs = []
+            for text, start in segs:
+                if start is None:
+                    pairs.append((text, None))
+                else:
+                    pairs.extend(_clip(line_runs, start, start + len(text)))
+            lines.append(pairs)
+        offset += len(part) + 1
+    return lines
+
+
+def wrap_lines(text, fit):
+    """Word-wrap plain *text*, keeping flag columns fixed."""
+    return ["".join(t for t, _ in pairs)
+            for pairs in wrap_runs(parse(text), fit)]
+
+
+def style_css(style):
+    """The inline CSS for a style, or None when it matches the page defaults."""
+    if style is None or style == DEFAULT_STYLE:
+        return None
+    fg = style.fg or DEFAULT_FG
+    bg = style.bg or DEFAULT_BG
+    if style.inverse:
+        fg, bg = bg, fg
+    css = ["color:%s" % fg, "background-color:%s" % bg]
+    if style.bold:
+        css.append("font-weight:700")
+    if style.dim:
+        css.append("opacity:0.6")
+    if style.italic:
+        css.append("font-style:italic")
+    if style.underline:
+        css.append("text-decoration:underline")
+    return ";".join(css)
+
+
+def _span(escaped_text, style):
+    css = style_css(style)
+    if css is None:
+        return escaped_text
+    return '<span style="%s">%s</span>' % (css, escaped_text)
+
+
+def _lines_html(lines):
+    """The HTML for wrapped lines of (text, style) pairs, escaped."""
+    rendered = []
+    for pairs in lines:
+        parts = []
+        buf = []
+        buf_style = None
+        for text, style in pairs:
+            if style != buf_style:
+                if buf:
+                    parts.append(_span(html.escape("".join(buf)), buf_style))
+                buf = [text]
+                buf_style = style
+            else:
+                buf.append(text)
+        if buf:
+            parts.append(_span(html.escape("".join(buf)), buf_style))
+        rendered.append("".join(parts))
+    return "\n".join(rendered)
 
 
 def render_page(command, output, width=1000, font_size=13, stderr=""):
     """Return the HTML page for *output* of the given *command*.
 
     *command* is the argv list; *output* is the captured stdout; *stderr* is
-    appended as a dimmed section when non-empty.
+    appended as a dimmed section when non-empty. ANSI SGR styling in either
+    is rendered as colours and text styles; any other escape sequence is
+    stripped.
     """
     command_text = " ".join(command)
     title = html.escape(command_text)
-    body = output.rstrip("\n")
-    content = "\n".join(wrap_lines(body, fit_for(width, font_size)))
+    fit = fit_for(width, font_size)
+    content = _lines_html(wrap_runs(parse(output.rstrip("\n")), fit))
     stderr = stderr.rstrip("\n")
     stderr_html = ""
     if stderr:
-        stderr_lines = "\n".join(wrap_lines(stderr, fit_for(width, font_size)))
+        stderr_content = _lines_html(wrap_runs(parse(stderr), fit))
         stderr_html = (
             '\n<span class="sep">— stderr —</span>\n'
-            '<span class="stderr">' + html.escape(stderr_lines) + "</span>"
+            '<span class="stderr">' + stderr_content + "</span>"
         )
     page = TEMPLATE.format(
         title=title,
@@ -153,7 +305,7 @@ def render_page(command, output, width=1000, font_size=13, stderr=""):
         font_size=font_size,
         prompt_size=font_size + 1,
         cmd_escaped=html.escape(command_text),
-        content=html.escape(content) + stderr_html,
+        content=content + stderr_html,
         cmd_short=title,
     )
     return page

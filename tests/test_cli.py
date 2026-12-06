@@ -1,5 +1,7 @@
 """Tests for the command line interface."""
 
+import sys
+
 import pytest
 
 from termshot.cli import build_parser, main
@@ -23,6 +25,21 @@ def test_parser_defaults():
     assert args.title is None
     assert args.width == 1000
     assert args.font_size == 13
+    assert args.colour == "on"
+
+
+def test_parser_colour_is_taken_before_the_command():
+    args = build_parser().parse_args(["--colour", "off", "cmd", "--verbose"])
+    assert args.colour == "off"
+    assert args.command == ["cmd", "--verbose"]
+
+
+def test_parser_rejects_an_invalid_colour_value(capsys):
+    with pytest.raises(SystemExit) as excinfo:
+        build_parser().parse_args(["--colour", "maybe", "cmd"])
+    assert excinfo.value.code == 2
+    err = capsys.readouterr().err
+    assert "on" in err and "off" in err
 
 
 def test_parser_captures_everything_after_the_first_positional():
@@ -105,8 +122,48 @@ def test_main_renders_stderr_section(tmp_path, monkeypatch):
 
 def _demo_command(*args):
     """The demo CLI as a subprocess command, resolved from the venv."""
-    import sys
     return [sys.executable, "-m", "termshot.demo", *args]
+
+
+def _print_env(name):
+    """A command that prints one environment variable, or 'unset'."""
+    return [sys.executable, "-c",
+            "import os; print('%s=' + os.environ.get('%s', 'unset'))"
+            % (name, name)]
+
+
+def test_main_forces_colour_by_default(tmp_path, monkeypatch):
+    out = tmp_path / "shot.png"
+    pages = []
+
+    def fake_screenshot(html_path, out_path, width=None):
+        pages.append(html_path.read_text())
+        with open(out_path, "wb") as f:
+            f.write(b"png")
+
+    monkeypatch.setattr(cli, "screenshot", fake_screenshot)
+
+    code = main(["--out", str(out), *_print_env("FORCE_COLOR")])
+    assert code == 0
+    assert "FORCE_COLOR=1" in pages[0]
+
+
+def test_main_colour_off_runs_without_forcing(tmp_path, monkeypatch):
+    out = tmp_path / "shot.png"
+    pages = []
+
+    def fake_screenshot(html_path, out_path, width=None):
+        pages.append(html_path.read_text())
+        with open(out_path, "wb") as f:
+            f.write(b"png")
+
+    monkeypatch.setattr(cli, "screenshot", fake_screenshot)
+    monkeypatch.delenv("FORCE_COLOR", raising=False)
+
+    code = main(["--colour", "off", "--out", str(out),
+                 *_print_env("FORCE_COLOR")])
+    assert code == 0
+    assert "FORCE_COLOR=unset" in pages[0]
 
 
 def test_main_exercises_the_demo_cli_end_to_end(tmp_path, monkeypatch):
@@ -146,6 +203,68 @@ def test_main_demo_cli_verbose_flag(tmp_path, monkeypatch):
     code = main(["--out", str(out), *_demo_command("--verbose", "status")])
     assert code == 0
     assert "engine:  demo-engine" in pages[0]
+
+
+def test_main_renders_demo_colours_with_spans(tmp_path, monkeypatch):
+    """termshot renders the demo's colour fixture as styled HTML."""
+    out = tmp_path / "shot.png"
+    pages = []
+
+    def fake_screenshot(html_path, out_path, width=None):
+        pages.append(html_path.read_text())
+        with open(out_path, "wb") as f:
+            f.write(b"png")
+
+    monkeypatch.setattr(cli, "screenshot", fake_screenshot)
+
+    code = main(["--out", str(out), *_demo_command("colours")])
+    assert code == 0
+    page = pages[0]
+    assert "color:#cd0000" in page             # a red foreground
+    assert "background-color:#00cd00" in page  # a green background
+    assert "<span style=" in page
+    assert "\x1b" not in page
+
+
+def test_main_strips_a_separator_before_the_command(tmp_path, monkeypatch):
+    out = tmp_path / "shot.png"
+
+    def fake_screenshot(html_path, out_path, width=None):
+        with open(out_path, "wb") as f:
+            f.write(b"png")
+
+    monkeypatch.setattr(cli, "screenshot", fake_screenshot)
+
+    code = main(["--out", str(out), "--", "true"])
+    assert code == 0
+
+
+def test_main_screenshot_failure_is_a_clean_error(tmp_path, monkeypatch, capsys):
+    out = tmp_path / "shot.png"
+
+    def boom(html_path, out_path, width=None):
+        raise RuntimeError("playwright is missing")
+
+    monkeypatch.setattr(cli, "screenshot", boom)
+
+    code = main(["--out", str(out), "true"])
+    assert code == 1
+    err = capsys.readouterr().err
+    assert "playwright is missing" in err
+
+
+def test_main_unexpected_screenshot_failure_names_the_fix(tmp_path, monkeypatch, capsys):
+    out = tmp_path / "shot.png"
+
+    def boom(html_path, out_path, width=None):
+        raise ValueError("the browser crashed")
+
+    monkeypatch.setattr(cli, "screenshot", boom)
+
+    code = main(["--out", str(out), "true"])
+    assert code == 1
+    err = capsys.readouterr().err
+    assert "playwright install chromium" in err
 
 
 def test_main_real_screenshot_when_a_browser_is_available(tmp_path):

@@ -25,6 +25,8 @@ def build_parser():
                         help="the terminal width in CSS pixels (default: 1000)")
     parser.add_argument("--font-size", type=int, default=13, metavar="PX",
                         help="the body font size in CSS pixels (default: 13)")
+    parser.add_argument("--colour", choices=("on", "off"), default="on",
+                        help="force colour in the command's output (default: on)")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("command", nargs=argparse.REMAINDER,
                         help="the command to run (everything after the options)")
@@ -50,7 +52,7 @@ def main(argv=None):
     command_text = " ".join(command)
     title = args.title if args.title else command_text
 
-    exit_code, stdout, stderr = run(command)
+    exit_code, stdout, stderr = run(command, force_colour=(args.colour == "on"))
 
     page = render_page(command, stdout, width=args.width, font_size=args.font_size, stderr=stderr)
 
