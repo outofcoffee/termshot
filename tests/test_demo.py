@@ -67,6 +67,21 @@ def test_no_command_fails():
     assert result.returncode == 2
 
 
+def test_colours_prints_sgr_sequences():
+    result = demo("colours")
+    assert result.returncode == 0
+    assert "\x1b[31m" in result.stdout    # a foreground colour
+    assert "\x1b[41m" in result.stdout    # a background colour
+    assert "\x1b[38;5;" in result.stdout  # 256-colour
+    assert "\x1b[38;2;" in result.stdout  # truecolour
+    assert "\x1b[1m" in result.stdout     # bold
+    assert "\x1b[7m" in result.stdout     # inverse
+
+
+def test_colours_is_deterministic():
+    assert demo("colours").stdout == demo("colours").stdout
+
+
 def test_output_is_deterministic():
     assert demo("hello", "Pete").stdout == demo("hello", "Pete").stdout
     assert demo("status").stdout == demo("status").stdout

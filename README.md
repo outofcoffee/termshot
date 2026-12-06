@@ -34,7 +34,7 @@ is the fix.
 ## Usage
 
 ```
-termshot [--out PATH] [--title TEXT] [--width PX] [--font-size PX] <command> [args...]
+termshot [--out PATH] [--title TEXT] [--width PX] [--font-size PX] [--colour on|off] <command> [args...]
 ```
 
 Options come before the command. Everything from the first positional argument
@@ -47,6 +47,7 @@ never block on input).
 | `--title TEXT` | the command | the window title |
 | `--width PX` | `1000` | the terminal width in CSS pixels |
 | `--font-size PX` | `13` | the body font size in CSS pixels |
+| `--colour on\|off` | `on` | force colour in the command's output |
 | `--version` | | print the version |
 
 Long lines wrap at word boundaries with flag columns kept fixed (a `--flag`
@@ -59,11 +60,28 @@ The tool exits with the command's own exit code, so it composes with
 scripts — the PNG is written either way. If the command wrote to stderr,
 stderr is rendered as a dimmed `— stderr —` section under the output.
 
+## Colours
+
+Commands that emit ANSI colour — foregrounds, backgrounds, bold, underline
+and the rest — are rendered as they appear in a terminal, including cells
+with a background colour behind the text:
+
+![demo colours — ANSI colours rendered as a screenshot](docs/images/demo-colours.png)
+
+By default termshot forces colour on (`FORCE_COLOR`, `CLICOLOR_FORCE` and
+`COLORTERM` are set), so tools that only colourise on a terminal still emit
+colour for the screenshot; `--colour off` runs the command with your
+environment untouched. Colour codes already in the output are always
+rendered. Colours follow the xterm palette — 16, 256 and 24-bit truecolour —
+and any escape sequence that is not styling is stripped, so the page shows
+the output, never control characters. The `demo colours` subcommand prints a
+fixed spread of them all.
+
 ## How it works
 
 1. the command runs, stdout and stderr captured
-2. the output is wrapped to the terminal width and rendered as a styled
-   HTML page
+2. the output is wrapped to the terminal width, its ANSI colours restored as
+   styling, and rendered as a styled HTML page
 3. the page is screenshotted with Playwright's Chromium
 
 Nothing about the command is modified or re-interpreted — the picture is
@@ -80,6 +98,7 @@ demo hello                    # greet someone
 demo hello Pete
 demo status                   # print the demo status
 demo deploy --project demo    # deploy the demo project
+demo colours                  # a spread of ANSI colours and styles
 demo --verbose status         # verbose output
 ```
 
