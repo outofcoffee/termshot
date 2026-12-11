@@ -279,16 +279,19 @@ def _lines_html(lines):
     return "\n".join(rendered)
 
 
-def render_page(command, output, width=1000, font_size=13, stderr=""):
+def render_page(command, output, width=1000, font_size=13, stderr="", title=None):
     """Return the HTML page for *output* of the given *command*.
 
     *command* is the argv list; *output* is the captured stdout; *stderr* is
     appended as a dimmed section when non-empty. ANSI SGR styling in either
     is rendered as colours and text styles; any other escape sequence is
-    stripped.
+    stripped. *title* overrides the window title bar and the page <title>,
+    defaulting to the command; the footer always shows the command.
     """
     command_text = " ".join(command)
-    title = html.escape(command_text)
+    if title is None:
+        title = command_text
+    title = html.escape(title)
     fit = fit_for(width, font_size)
     content = _lines_html(wrap_runs(parse(output.rstrip("\n")), fit))
     stderr = stderr.rstrip("\n")
@@ -306,6 +309,6 @@ def render_page(command, output, width=1000, font_size=13, stderr=""):
         prompt_size=font_size + 1,
         cmd_escaped=html.escape(command_text),
         content=content + stderr_html,
-        cmd_short=title,
+        cmd_short=html.escape(command_text),
     )
     return page

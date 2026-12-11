@@ -54,7 +54,8 @@ def main(argv=None):
 
     exit_code, stdout, stderr = run(command, force_colour=(args.colour == "on"))
 
-    page = render_page(command, stdout, width=args.width, font_size=args.font_size, stderr=stderr)
+    page = render_page(command, stdout, width=args.width, font_size=args.font_size,
+                       stderr=stderr, title=title)
 
     with tempfile.TemporaryDirectory(prefix="termshot-") as tmp:
         html_path = Path(tmp) / "page.html"

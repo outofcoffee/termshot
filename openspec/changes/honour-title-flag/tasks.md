@@ -2,7 +2,7 @@
 
 ## 1. Renderer title handling (`src/termshot/render.py`)
 
-- [ ] 1.1 Add a `title=None` parameter to `render_page`: when it is `None`
+- [x] 1.1 Add a `title=None` parameter to `render_page`: when it is `None`
   fall back to the joined command, HTML-escape the result, and pass the
   escaped command separately as `cmd_short` so the footer keeps the command.
   Update the docstring. Verify with new `tests/test_render.py` tests: an
@@ -12,7 +12,7 @@
 
 ## 2. CLI wiring (`src/termshot/cli.py`)
 
-- [ ] 2.1 Pass the parsed `--title` value through to `render_page(...)` so the
+- [x] 2.1 Pass the parsed `--title` value through to `render_page(...)` so the
   computed `title` is no longer dead code. Verify with a new `tests/test_cli.py`
   test using the fake-screenshot harness: `main(["--title", "before", ...])`
   renders a page whose title bar and `<title>` read `before` while the prompt
@@ -20,7 +20,7 @@
 
 ## 3. Integration
 
-- [ ] 3.1 Run the full suite and the spec validation. Verify
+- [x] 3.1 Run the full suite and the spec validation. Verify
   `.venv/bin/python -m pytest -q` passes and `openspec validate
   honour-title-flag --strict` reports no errors.
 
