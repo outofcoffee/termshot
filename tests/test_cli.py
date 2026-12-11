@@ -144,6 +144,26 @@ def test_main_passes_the_title_through_to_the_page(tmp_path, monkeypatch):
     assert "before" not in foot
 
 
+def test_main_empty_title_falls_back_to_the_command(tmp_path, monkeypatch):
+    out = tmp_path / "shot.png"
+    pages = []
+
+    def fake_screenshot(html_path, out_path, width=None):
+        pages.append(html_path.read_text())
+        with open(out_path, "wb") as f:
+            f.write(b"png")
+
+    monkeypatch.setattr(cli, "screenshot", fake_screenshot)
+
+    code = main(["--out", str(out), "--title", "",
+                 "python3", "-c", "print(123)"])
+    assert code == 0
+    page = pages[0]
+    # an empty --title is falsy, so the command titles the page as usual
+    assert "<title>python3 -c print(123)</title>" in page
+    assert '<span class="title">python3 -c print(123)</span>' in page
+
+
 def _demo_command(*args):
     """The demo CLI as a subprocess command, resolved from the venv."""
     return [sys.executable, "-m", "termshot.demo", *args]
