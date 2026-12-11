@@ -86,6 +86,29 @@ def test_render_page_title_and_prompt_come_from_command():
     assert "demo status" in page.split('<div class="prompt">')[1]
 
 
+def test_render_page_title_override_reaches_the_title_bar():
+    page = render_page(["demo", "status"], "out", title="before")
+    assert "<title>before</title>" in page
+    assert '<span class="title">before</span>' in page
+    # the prompt still shows the command, not the title
+    prompt = page.split('<div class="prompt">')[1].split("<pre>")[0]
+    assert "demo status" in prompt
+    assert "before" not in prompt
+
+
+def test_render_page_footer_keeps_the_command_when_titled():
+    page = render_page(["demo", "status"], "out", title="before")
+    foot = page.split('<div class="foot">')[1]
+    assert "demo status" in foot
+    assert "before" not in foot
+
+
+def test_render_page_escapes_an_explicit_title():
+    page = render_page(["demo", "status"], "out", title="a & b <c>")
+    assert "<title>a &amp; b &lt;c&gt;</title>" in page
+    assert '<span class="title">a &amp; b &lt;c&gt;</span>' in page
+
+
 def test_render_page_respects_width_and_font_size():
     page = render_page(["cmd"], "out", width=800, font_size=10)
     assert "width: 800px" in page
